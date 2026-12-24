@@ -1,58 +1,25 @@
-import { randomUUID } from 'node:crypto'
 import express from 'express'
+import { logger } from './middleware/logger.js'
+import { notFound, errorHandler } from './middleware/error.js'
+import placesRouter from './routes/places.js'
 
 const app = express()
 const PORT = 3000
 
-app.use(express.static('public'))
-
-
-
-app.get('/api/about', (req, res) => {
-    res.json({
-        name: '小明',
-        city: '台中'
-    });
-});
+app.use(logger)
+app.use((req, res, next) => {
+  res.set('X-Course', 'travel-api')
+  next()
+})
 
 app.use(express.json())
+app.use(express.static('public'))
 
-const places = [
-    { id: '1', name: '七星潭', city: '花蓮' },
-    { id: '2', name: '草悟道', city: '台中' }
-]
+app.get('/api/health', (req, res) => res.json({ ok: true }))
+app.use('/api/places', placesRouter)
 
-app.get('/api/places', (req, res) => {
-    const { city } = req.query
-    const result = city ? places.filter((p) => p.city === city) : places
-    res.json(result)
-})
-
-
-
-app.get('/api/places/count', (req, res) => {
-  res.json({ count: places.length })
-})
-
-app.get('/api/places/:id', (req, res) => {
-    const place = places.find((p) => p.id === req.params.id)
-    if (!place) {
-        return res.status(404).json({ error: '找不到這個景點' })
-    }
-    res.json(place)
-})
-
-app.post('/api/places', (req, res) => {
-    const { name, city } = req.body ?? {}
-    if (typeof name !== 'string' || typeof city !== 'string' || !name.trim() || !city.trim()) {
-        return res.status(400).json({ error: '名稱與城市都要填' })
-    }
-
-    const place = { id: randomUUID(), name: name.trim(), city: city.trim() }
-    places.push(place)
-    res.status(201).json(place)
-})
-
+app.use(notFound)
+app.use(errorHandler)
 
 app.listen(PORT, (err) => {
   if (err) throw err
